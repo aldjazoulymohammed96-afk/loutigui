@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isValidProviderId } from "@/lib/saspay";
+import { isValidProviderId, normalizeSaspayPhone } from "@/lib/saspay";
 import { claimPaymentReference } from "@/lib/processed-payments";
 import { buildSessionPayload, signSession, verifySessionToken } from "@/lib/session";
 import { readApiJson } from "@/lib/api-client";
@@ -16,6 +16,12 @@ describe("provider identifiers", () => {
     for (const value of ["../admin", "a/b", "a b", "", "x".repeat(129)]) {
       expect(isValidProviderId(value)).toBe(false);
     }
+  });
+
+  it("normalises phone numbers before handing them to the provider", () => {
+    expect(normalizeSaspayPhone("+225 01 04 29 26 29")).toBe("+2250104292629");
+    expect(normalizeSaspayPhone("(225) 0104-2926.29")).toBe("2250104292629");
+    expect(normalizeSaspayPhone(undefined)).toBe("");
   });
 });
 

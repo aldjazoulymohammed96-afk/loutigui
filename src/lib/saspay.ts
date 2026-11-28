@@ -12,6 +12,16 @@ export function isValidProviderId(value: string): boolean {
   return /^[A-Za-z0-9_-]{1,128}$/.test(value);
 }
 
+/** SasPay expects a plain MSISDN, with or without "+" (never spaces). */
+export function normalizeSaspayPhone(value: string | undefined): string {
+  return (value || "").replace(/[\s().-]/g, "");
+}
+
+function normalizeCountryCode(value: string | undefined): string | undefined {
+  const code = (value || "").trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(code) ? code : undefined;
+}
+
 export interface PlanConfig {
   id: "STARTER" | "PRO" | "AGENCE";
   name: string;
@@ -83,6 +93,8 @@ export async function createSaspayCheckoutSession(params: {
   customerEmail: string;
   customerName: string;
   customerPhone?: string;
+  /** ISO2 country: preselects the right mobile-money networks and currency. */
+  country?: string;
   returnUrl: string;
 }): Promise<{
   success: boolean;
@@ -100,15 +112,17 @@ export async function createSaspayCheckoutSession(params: {
   if (!apiKey) {
     return { success: false, error: "Configuration SasPay manquante (SASPAY_API_KEY)." };
   }
-  const idempotencyKey = crypto.randomUUID();
-
+  const country = normalizeCountryCode(params.country);
   const payload = {
     amount: plan.amount,
     currency: "XOF",
     description: `Abonnement LOUTIGUI ${plan.name} (1 mois)`,
+    // Without a country, SasPay falls back to the international (USD/card)
+    // catalogue, which is not what an XOF mobile-money subscription needs.
+    ...(country ? { country } : {}),
     customer_email: params.customerEmail || "client@loutigui.ci",
     customer_name: params.customerName || "Gestionnaire LOUTIGUI",
-    customer_phone: params.customerPhone || "",
+    customer_phone: normalizeSaspayPhone(params.customerPhone),
     return_url: params.returnUrl,
     metadata: {
       organizationId: params.organizationId,
@@ -122,7 +136,6 @@ export async function createSaspayCheckoutSession(params: {
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
-        "Idempotency-Key": idempotencyKey,
       },
       body: JSON.stringify(payload),
     });
