@@ -42,8 +42,12 @@ console.log(
 if (webhookSecret.length < 16) problems.push("SASPAY_WEBHOOK_SECRET trop court");
 
 console.log(`APP_URL               : ${appUrl || "ABSENT"}`);
-if (!/^https:\/\//.test(appUrl) || appUrl.endsWith("/")) {
-  problems.push("APP_URL doit être une URL https:// sans slash final");
+const isLocalUrl = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(appUrl);
+if ((!/^https:\/\//.test(appUrl) && !isLocalUrl) || appUrl.endsWith("/")) {
+  problems.push("APP_URL doit être https:// sans slash final (http://localhost autorisé en dev)");
+}
+if (mode === "live" && isLocalUrl) {
+  console.log("Attention : clé live dans un environnement local — aucun paiement de test.");
 }
 
 if (key && mode !== "format invalide") {
