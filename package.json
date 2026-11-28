@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:import": "node scripts/import-json-to-turso.mjs",
-    "db:backup": "node scripts/backup-turso.mjs"
+    "db:backup": "node scripts/backup-turso.mjs",
+    "check:saspay": "node scripts/check-saspay-config.mjs"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

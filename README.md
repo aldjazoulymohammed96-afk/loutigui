@@ -76,6 +76,8 @@ npm run start   # serveur de production
 
 ### Configuration SasPay (abonnements)
 
+Le skill officiel est installé dans `.opencode/skills/saspay/SKILL.md` (ID `saspay`) et les règles permanentes dans `AGENTS.md`. `npm run check:saspay` valide la présence et la forme des variables, puis appelle `GET /pricing/my-rates/` en lecture seule **sans afficher les secrets**.
+
 1. Dans `app.saspay.me` → **Développeur**, générer une clé `sk_test_...` pour le développement et une clé `sk_live_...` pour la production. Elle est lue uniquement dans `SASPAY_API_KEY` côté serveur : jamais dans le navigateur, les logs ou le dépôt.
 2. Créer le webhook vers `https://<votre-domaine>/api/webhooks/saspay` avec l'événement `transaction.success`, puis copier immédiatement le `signing_secret` (affiché une seule fois) dans `SASPAY_WEBHOOK_SECRET`.
 3. Vérifier la configuration avec `GET https://api.saspay.me/api/v1/pricing/my-rates/` (appel authentifié en lecture seule) et déclencher l'événement `webhook.test` depuis le tableau de bord pour valider la signature.

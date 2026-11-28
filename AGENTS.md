@@ -1,0 +1,29 @@
+# Instructions du projet — LOUTIGUI
+
+## Intégration de l'API SasPay
+
+- Utilisez la documentation officielle : `/llms.txt` de la documentation SasPay.
+- Utilisez la spécification OpenAPI : `/api-reference/openapi.json`.
+- Utilisez l'URL de base `https://api.saspay.me/api/v1`.
+- Effectuez toutes les requêtes SasPay depuis le backend.
+- Stockez la clé API dans un gestionnaire de secrets ou une variable d'environnement.
+- Ne placez jamais la clé API dans le frontend, les logs ou le dépôt Git.
+- Envoyez la clé avec `Authorization: Bearer sk_test_...` en développement, `sk_live_...` en production.
+- Montants : chaînes décimales (`"2500.00"`), jamais de flottants.
+- Envoyez un `Idempotency-Key` sur `POST /payments/softpay/`, `POST /payouts/initialize/`, `POST /wallet-transfers/` et `POST /payments/{payment_id}/retry/`.
+- Ne livrez un produit ou n'activez un accès que lorsque `GET /payments/{payment_id}/verify/` renvoie `SUCCESS`.
+- Si `checkout_url` est non vide après un softpay, redirigez le client vers cette URL.
+- Vérifiez la signature des webhooks (`X-Webhook-Signature`, `X-Webhook-Timestamp`) sur le corps brut, et rejetez un horodatage de plus de 300 secondes.
+- Pour un retrait, whitelistez l'IP du serveur ; sinon l'appel renvoie `403 ip_not_whitelisted`.
+- Gérez les réponses `401`, `403`, `404`, `409`, `422` et `429` selon l'endpoint ; en cas de `429`, espacez les appels.
+- N'inventez aucun endpoint, champ, statut ou événement absent de la spécification OpenAPI.
+
+## Spécificités LOUTIGUI
+
+- Le skill complet est installé dans `.opencode/skills/saspay/SKILL.md` (ID `saspay`).
+- SasPay sert uniquement les **abonnements** (`src/lib/saspay.ts`) ; les loyers utilisent une passerelle Mobile Money générique distincte.
+- `APP_URL` doit être l'URL publique canonique, sans `/` final. En production : `https://loutigui.vercel.app`.
+- Un seul webhook doit être enregistré chez SasPay : `https://loutigui.vercel.app/api/webhooks/saspay`, événement `transaction.success`. Toute autre URL (ancien domaine) doit être supprimée du tableau de bord.
+- Ne jamais effectuer de paiement de test avec une clé `sk_live_...`. La vérification de configuration se limite à `GET /pricing/my-rates/`.
+- `npm run check:saspay` vérifie la présence et la forme des variables sans afficher les secrets.
+- Les secrets compromis dans une conversation doivent être tournés chez SasPay puis mis à jour dans les Secrets Vercel ; ne jamais les écrire dans un fichier versionné.
