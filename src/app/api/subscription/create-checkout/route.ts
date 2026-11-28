@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
       customerEmail: organization.email || user.email || "contact@loutigui.ci",
       customerName: organization.name || user.name,
       customerPhone: organization.phone || user.phone,
-      country: organization.countryCode,
+      country: organization.countryCode || "CI",
       returnUrl: finalReturnUrl,
     });
 
