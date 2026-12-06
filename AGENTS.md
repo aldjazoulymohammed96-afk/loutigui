@@ -23,7 +23,7 @@
 - Le skill complet est installé dans `.opencode/skills/saspay/SKILL.md` (ID `saspay`).
 - SasPay sert uniquement les **abonnements** (`src/lib/saspay.ts`) ; les loyers utilisent une passerelle Mobile Money générique distincte.
 - `APP_URL` doit être l'URL publique canonique, sans `/` final. En production : `https://loutigui.vercel.app`.
-- Un seul webhook doit être enregistré chez SasPay : `https://loutigui.vercel.app/api/webhooks/saspay`, événement `transaction.success`. Toute autre URL (ancien domaine) doit être supprimée du tableau de bord.
+- Un seul webhook doit être enregistré chez SasPay : `https://loutigui.vercel.app/api/webhooks/saspay/v2`, événement `transaction.success`. Toute autre URL (ancien domaine, ancien chemin `/api/webhooks/saspay`) doit être supprimée du tableau de bord.
 - Ne jamais effectuer de paiement de test avec une clé `sk_live_...`. La vérification de configuration se limite à `GET /pricing/my-rates/`.
 - `npm run check:saspay` vérifie la présence et la forme des variables sans afficher les secrets.
 - Les secrets compromis dans une conversation doivent être tournés chez SasPay puis mis à jour dans les Secrets Vercel ; ne jamais les écrire dans un fichier versionné.
