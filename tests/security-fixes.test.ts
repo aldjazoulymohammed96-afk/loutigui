@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isValidProviderId, normalizeSaspayPhone } from "@/lib/saspay";
+import { createSaspayCheckoutSession, isValidProviderId, normalizeSaspayPhone } from "@/lib/saspay";
 import { claimPaymentReference } from "@/lib/processed-payments";
 import { buildSessionPayload, signSession, verifySessionToken } from "@/lib/session";
 import { readApiJson } from "@/lib/api-client";
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 describe("provider identifiers", () => {
   it("accepts opaque tokens used by SasPay", () => {
@@ -52,6 +55,42 @@ describe("session token version", () => {
       })
     );
     expect(verifySessionToken(token)?.tokenVersion).toBe(3);
+  });
+});
+
+describe("SasPay hosted checkout", () => {
+  it("lets the payer enter their own wallet number and preselects the country", async () => {
+    vi.stubEnv("SASPAY_API_KEY", "sk_test_placeholder");
+    let payload: Record<string, unknown> | undefined;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        payload = JSON.parse(String(init?.body));
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: { id: "cs_123", checkout_url: "https://pay.saspay.me/checkout/cs_123" },
+          }),
+          { status: 201, headers: { "content-type": "application/json" } }
+        );
+      })
+    );
+
+    const result = await createSaspayCheckoutSession({
+      planId: "STARTER",
+      organizationId: "org-1",
+      customerEmail: "client@example.ci",
+      customerName: "Client",
+      country: "CI",
+      returnUrl: "https://loutigui.vercel.app/abonnement/callback",
+    });
+
+    expect(result.success).toBe(true);
+    expect(payload?.amount).toBe("10000.00");
+    expect(payload?.currency).toBe("XOF");
+    expect(payload?.country).toBe("CI");
+    expect(payload).not.toHaveProperty("customer_phone");
   });
 });
 

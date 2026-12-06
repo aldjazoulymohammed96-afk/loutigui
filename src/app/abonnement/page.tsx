@@ -164,7 +164,9 @@ export default function AbonnementPage() {
             <h2 className="text-lg font-bold">Paiement 100% Mobile Money en Côte d&apos;Ivoire</h2>
             <p className="text-xs text-slate-300">
               Réglez votre abonnement en 3 touches avec votre compte habituel sans carte bancaire requise.
-              En cas d&apos;échec, fermez la page SasPay et revenez ici : aucun abonnement n&apos;est activé sans paiement confirmé.
+              Saisissez le numéro du compte Mobile Money qui paie et prévoyez le montant plus les frais
+              opérateur (environ 4,2 % sur Wave). En cas d&apos;échec, fermez la page SasPay et revenez ici :
+              aucun abonnement n&apos;est activé sans paiement confirmé.
             </p>
           </div>
           <div className="flex items-center gap-3 bg-white/10 p-2 rounded-xl backdrop-blur-sm">

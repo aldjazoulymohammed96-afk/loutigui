@@ -34,9 +34,11 @@ function CallbackContent() {
       const res = await fetch(url);
       const data = await readApiJson(res);
 
-      if (data.success && data.activated) {
+      if (data.success) {
         setSuccess(true);
-        setMessage(`Votre abonnement LOUTIGUI ${plan} est désormais actif pour 30 jours !`);
+        setMessage(
+          `Votre abonnement LOUTIGUI ${data.subscription?.plan || plan} est actif.`
+        );
       } else if (data.pending) {
         setPending(true);
         setMessage("Paiement en cours de traitement par l'opérateur Mobile Money. Veuillez patienter...");

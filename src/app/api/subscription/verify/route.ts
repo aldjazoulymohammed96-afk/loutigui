@@ -4,6 +4,7 @@ import { getSaspayCheckoutStatus, isValidProviderId, SUBSCRIPTION_PLANS } from "
 import { getCheckoutSession } from "@/lib/checkout-sessions";
 import { claimPaymentReference, releasePaymentReference } from "@/lib/processed-payments";
 import { errorResponse, requireAuth } from "@/lib/auth";
+import { logWarn } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -120,11 +121,29 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    // Status-only diagnostics: the provider exposes no decline reason on the
+    // checkout session, but the status tells the payer what to do next.
+    logWarn("SasPay: paiement non complété", {
+      status,
+      sessionId,
+      transactionId: checkRes.transactionId,
+    });
+
+    const messages: Record<string, string> = {
+      EXPIRED:
+        "La page de paiement a expiré avant validation. Aucun débit n'a eu lieu : relancez le paiement et validez sur votre téléphone dans le délai imparti.",
+      FAILED:
+        "Le paiement a été refusé par l'opérateur. Vérifiez que le numéro saisi est bien celui du compte Mobile Money qui paie et que son solde couvre le montant plus les frais, puis réessayez.",
+      CANCELLED:
+        "Paiement annulé. Aucun abonnement n'a été activé ; vous pouvez relancer le règlement quand vous le souhaitez.",
+    };
+
     return NextResponse.json({
       success: false,
       failed: true,
       status,
-      message: `Paiement non complété (Statut : ${status}).`,
+      message:
+        messages[status] || `Paiement non complété (Statut : ${status || "inconnu"}).`,
     });
   } catch (error) {
     return errorResponse(error);

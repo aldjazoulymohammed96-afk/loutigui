@@ -92,7 +92,6 @@ export async function createSaspayCheckoutSession(params: {
   organizationId: string;
   customerEmail: string;
   customerName: string;
-  customerPhone?: string;
   /** ISO2 country: preselects the right mobile-money networks and currency. */
   country?: string;
   returnUrl: string;
@@ -122,7 +121,9 @@ export async function createSaspayCheckoutSession(params: {
     ...(country ? { country } : {}),
     customer_email: params.customerEmail || "client@loutigui.ci",
     customer_name: params.customerName || "Gestionnaire LOUTIGUI",
-    customer_phone: normalizeSaspayPhone(params.customerPhone),
+    // Deliberately no customer_phone: the hosted checkout must collect the
+    // number of the wallet that actually pays. Prefilling the account owner's
+    // number made every operator debit fail with "Refusé par l'opérateur".
     return_url: params.returnUrl,
     metadata: {
       organizationId: params.organizationId,
