@@ -219,10 +219,11 @@ export default function SubscriptionPaywallModal() {
           </div>
 
           <p className="mt-6 text-xs text-slate-600 bg-amber-50 border border-amber-200 rounded-xl p-3 leading-relaxed">
-            Sur la page SasPay, saisissez le numéro du compte Mobile Money qui paie (il peut être
-            différent de votre numéro de connexion) et prévoyez un solde couvrant le montant plus
-            les frais opérateur (environ 4,2 % sur Wave). En cas d&apos;échec, fermez la page SasPay
-            et réessayez avec le bon numéro.
+            Sur la page SasPay, choisissez <strong>Wave, Orange Money, MTN ou Moov</strong>, saisissez
+            le numéro du compte Mobile Money qui paie — il peut être différent de votre numéro de
+            connexion — et prévoyez un solde couvrant le montant plus les frais opérateur (environ
+            4,2 % sur Wave). Orange Money peut demander un code de validation à saisir sur votre
+            téléphone. En cas d&apos;échec, fermez la page SasPay et réessayez avec le bon numéro.
           </p>
 
           {/* Footer */}

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { dataStore } from "@/lib/data-store";
-import { logError } from "@/lib/logger";
+import { logError, logWarn } from "@/lib/logger";
 import { isSaspayWebhookValid } from "@/lib/saspay";
 import { claimPaymentReference, releasePaymentReference } from "@/lib/processed-payments";
 import { getCheckoutSession } from "@/lib/checkout-sessions";
@@ -34,6 +34,18 @@ export async function POST(req: Request) {
     // Only the documented catalogue event may deliver a subscription.
     // Redirects, delays and PENDING statuses never count as a payment.
     if (payload.event !== "transaction.success") {
+      // Failure events carry the operator/gateway decline reason. Keep it in
+      // our structured logs (no phone number) so support can diagnose without
+      // asking the provider for the transaction detail.
+      if (payload.event === "transaction.failed") {
+        const failed = payload.data || {};
+        logWarn("SasPay: transaction échouée", {
+          transactionId: String(failed.id || failed.transaction_id || ""),
+          network: String(failed.network || ""),
+          status: String(failed.status || ""),
+          failureReason: String(failed.failure_reason || ""),
+        });
+      }
       return NextResponse.json({ received: true, ignored: true });
     }
 
