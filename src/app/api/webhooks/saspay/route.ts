@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { dataStore } from "@/lib/data-store";
 import { logError, logWarn } from "@/lib/logger";
-import { isSaspayWebhookValid } from "@/lib/saspay";
+import { amountsMatch, isSaspayWebhookValid } from "@/lib/saspay";
 import { claimPaymentReference, releasePaymentReference } from "@/lib/processed-payments";
 import { getCheckoutSession } from "@/lib/checkout-sessions";
+import { markPaymentLinkPaid, PaymentLinkRecord } from "@/lib/payment-links";
+import { findPaymentLinkForTransaction } from "@/lib/payment-link-reconcile";
 import { SubscriptionPlanType } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -63,14 +65,42 @@ export async function POST(req: Request) {
     const sessionId = String(metadata.sessionId || data.session_id || "");
     const localSession = sessionId ? await getCheckoutSession(sessionId) : undefined;
     const echoedOrg = String(metadata.organizationId || "");
-    const organizationId = localSession?.organizationId || echoedOrg;
+    let organizationId = localSession?.organizationId || echoedOrg;
     if (localSession && echoedOrg && echoedOrg !== localSession.organizationId) {
       return NextResponse.json({ error: "Organisation incohérente avec la session de paiement." }, { status: 403 });
     }
-    const plan = (localSession?.plan ||
+    let plan = (localSession?.plan ||
       String(metadata.plan || "").toUpperCase()) as SubscriptionPlanType;
 
-    if (!organizationId || !await dataStore.getOrganizationById(organizationId)) {
+    // Payment links cannot carry metadata of ours. Attribute the transaction
+    // by locating which recent pending link generated it.
+    let linkRecord: PaymentLinkRecord | undefined;
+    if (!organizationId) {
+      linkRecord = await findPaymentLinkForTransaction(paymentRef);
+      if (linkRecord) {
+        const currency = String(data.currency || "").toUpperCase();
+        if (
+          !amountsMatch(String(data.amount ?? data.net_amount ?? ""), linkRecord.amount) ||
+          (currency && currency !== linkRecord.currency.toUpperCase())
+        ) {
+          logError("SasPay: montant ou devise incohérent pour le lien de paiement", undefined, {
+            transactionId: paymentRef,
+            linkId: linkRecord.linkId,
+          });
+          return NextResponse.json({ received: true, ignored: true });
+        }
+        organizationId = linkRecord.organizationId;
+        plan = linkRecord.plan;
+      }
+    }
+
+    if (!organizationId) {
+      logWarn("SasPay: transaction réussie non attribuable à une organisation", {
+        transactionId: paymentRef,
+      });
+      return NextResponse.json({ received: true, ignored: true });
+    }
+    if (!await dataStore.getOrganizationById(organizationId)) {
       return NextResponse.json({ error: "Organisation inconnue pour ce paiement." }, { status: 400 });
     }
     if (plan !== "STARTER" && plan !== "PRO" && plan !== "AGENCE") {
@@ -86,6 +116,7 @@ export async function POST(req: Request) {
       plan,
     });
     if (!claimed) {
+      if (linkRecord) await markPaymentLinkPaid(linkRecord.token, paymentRef);
       return NextResponse.json({ received: true, duplicate: true });
     }
 
@@ -98,6 +129,9 @@ export async function POST(req: Request) {
         entityId: paymentRef,
         metadata: { plan, source: "saspay_webhook" },
       });
+      if (linkRecord) {
+        await markPaymentLinkPaid(linkRecord.token, paymentRef);
+      }
     } catch (error) {
       // Let a legitimate retry through if the business write failed.
       await releasePaymentReference(paymentRef, "subscription");

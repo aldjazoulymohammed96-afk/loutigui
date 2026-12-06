@@ -72,7 +72,7 @@ npm run start   # serveur de production
 - Aucune quittance n'est émise à cette étape. Seul le **webhook signé** `POST /api/webhooks/payments` (`x-payment-signature: sha256=…`, HMAC du corps brut) confirme la transaction et génère la quittance.
 - Les webhooks rejoués sont idempotents : la référence de transaction est réservée de façon atomique dans Turso (`loutigui_processed_payments`) avant toute écriture métier.
 - Si la passerelle n'est pas configurée, l'API répond **503** avec un message explicite : jamais de succès factice.
-- Les abonnements utilisent SasPay : checkout réel, vérification du statut auprès de l'API, mapping `session_id → (organisation, forfait, montant)` enregistré côté serveur avant redirection, contrôle du montant/devise, webhook `SASPAY_WEBHOOK_SECRET` idempotent. Les détails d'erreur du fournisseur restent dans les logs serveur.
+- Les abonnements utilisent SasPay : un **lien de paiement réel** est créé à chaque tentative, avec un mapping `token → (organisation, forfait, montant)` enregistré côté serveur avant redirection, contrôle du montant/devise, webhook `SASPAY_WEBHOOK_SECRET` idempotent et réconciliation des liens pendants. Les détails d'erreur du fournisseur restent dans les logs serveur.
 
 ### Configuration SasPay (abonnements)
 
@@ -81,8 +81,8 @@ Le skill officiel est installé dans `.opencode/skills/saspay/SKILL.md` (ID `sas
 1. Dans `app.saspay.me` → **Développeur**, générer une clé `sk_test_...` pour le développement et une clé `sk_live_...` pour la production. Elle est lue uniquement dans `SASPAY_API_KEY` côté serveur : jamais dans le navigateur, les logs ou le dépôt.
 2. Créer le webhook vers `https://<votre-domaine>/api/webhooks/saspay` avec l'événement `transaction.success`, puis copier immédiatement le `signing_secret` (affiché une seule fois) dans `SASPAY_WEBHOOK_SECRET`.
 3. Vérifier la configuration avec `GET https://api.saspay.me/api/v1/pricing/my-rates/` (appel authentifié en lecture seule) et déclencher l'événement `webhook.test` depuis le tableau de bord pour valider la signature.
-4. Le statut est revérifié auprès de `GET /checkout-sessions/{id}/status/` et `GET /payments/{id}/verify/`. Seul `SUCCESS` active l'abonnement ; une redirection ou un statut `PENDING` ne livrent rien. Ne jamais effectuer de paiement de test avec une clé live.
-5. La session envoie `country` (ISO2 de l'organisation) et un `customer_phone` sans espaces afin que la page SasPay propose les réseaux mobile money locaux. Sur un échec, SasPay ne redirige pas vers `return_url` : l'utilisateur voit « Réessayer » sur place et doit fermer l'onglet pour revenir au site. Aucun abonnement n'est activé sans `SUCCESS`.
+4. Le statut est revérifié auprès de `GET /payment-links/{id}/transactions/` pour les liens, et de `GET /checkout-sessions/{id}/status/` pour les anciennes sessions. Seul `SUCCESS` active l'abonnement ; un statut `PENDING` ne livre rien. Ne jamais effectuer de paiement de test avec une clé live.
+5. Le lien est créé avec `show_confirmation_page: false` et un `redirect_url` signé : le payeur revient directement sur `/abonnement/callback`. Il saisit lui-même le numéro du compte Mobile Money qui paie (aucun `customer_phone` prérempli). Les liens non payés expirent après 2 h ; un bouton « Vérifier mon paiement » permet de rattraper un retour manqué.
 6. `APP_URL` doit être l'URL publique canonique du site (sans `/` final). Toute modification de variable Vercel nécessite un redéploiement.
 
 ---

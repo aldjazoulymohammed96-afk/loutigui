@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createSaspayCheckoutSession, isValidProviderId, normalizeSaspayPhone } from "@/lib/saspay";
+import {
+  createSaspayCheckoutSession,
+  createSaspayPaymentLink,
+  isValidProviderId,
+  normalizeSaspayPhone,
+  pickSuccessfulPaymentLinkTransaction,
+} from "@/lib/saspay";
 import { claimPaymentReference } from "@/lib/processed-payments";
 import { buildSessionPayload, signSession, verifySessionToken } from "@/lib/session";
 import { readApiJson } from "@/lib/api-client";
@@ -91,6 +97,92 @@ describe("SasPay hosted checkout", () => {
     expect(payload?.currency).toBe("XOF");
     expect(payload?.country).toBe("CI");
     expect(payload).not.toHaveProperty("customer_phone");
+  });
+
+  it("creates a fixed-amount payment link that returns to our callback", async () => {
+    vi.stubEnv("SASPAY_API_KEY", "sk_test_placeholder");
+    let calledUrl = "";
+    let payload: Record<string, unknown> | undefined;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calledUrl = String(url);
+        payload = JSON.parse(String(init?.body));
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: { id: "pl_123", url: "https://link.saspay.me/abc123" },
+          }),
+          { status: 201, headers: { "content-type": "application/json" } }
+        );
+      })
+    );
+
+    const expiresAt = new Date("2026-12-06T16:00:00.000Z");
+    const result = await createSaspayPaymentLink({
+      planId: "PRO",
+      returnUrl: "https://loutigui.vercel.app/abonnement/callback?session_id=token",
+      expiresAt,
+    });
+
+    expect(result).toMatchObject({
+      success: true,
+      linkId: "pl_123",
+      url: "https://link.saspay.me/abc123",
+    });
+    expect(calledUrl).toContain("/payment-links/");
+    expect(payload).toMatchObject({
+      amount_type: "FIXED",
+      amount: "25000.00",
+      currency: "XOF",
+      show_confirmation_page: false,
+      redirect_url: "https://loutigui.vercel.app/abonnement/callback?session_id=token",
+      expires_at: expiresAt.toISOString(),
+    });
+  });
+
+  it("only accepts a successful link transaction with the expected amount and currency", () => {
+    const match = pickSuccessfulPaymentLinkTransaction(
+      [
+        {
+          id: "pending",
+          status: "PENDING",
+          requested_amount: "25000.00",
+          currency: "XOF",
+        },
+        {
+          id: "wrong-amount",
+          status: "SUCCESS",
+          requested_amount: "10000.00",
+          currency: "XOF",
+        },
+        {
+          id: "wrong-currency",
+          status: "SUCCESS",
+          requested_amount: "25000.00",
+          currency: "USD",
+        },
+        {
+          id: "ok",
+          status: "SUCCESS",
+          requested_amount: "25000.00",
+          currency: "XOF",
+          created_at: "2026-12-06T14:00:00Z",
+        },
+      ],
+      "25000.00",
+      "XOF"
+    );
+
+    expect(match?.id).toBe("ok");
+    expect(
+      pickSuccessfulPaymentLinkTransaction(
+        [{ id: "failed", status: "FAILED", requested_amount: "25000.00", currency: "XOF" }],
+        "25000.00",
+        "XOF"
+      )
+    ).toBeUndefined();
   });
 });
 

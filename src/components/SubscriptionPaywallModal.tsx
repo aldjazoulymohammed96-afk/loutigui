@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, ShieldCheck, Lock, Loader2, ArrowRight } from "lucide-react";
+import { Check, ShieldCheck, Lock, Loader2, ArrowRight, RefreshCw } from "lucide-react";
 import { SubscriptionInfo, SubscriptionPlanType } from "@/types";
 import { useApp } from "@/context/AppContext";
 import { readApiJson, useApiQuery } from "@/lib/api-client";
@@ -75,6 +75,8 @@ export default function SubscriptionPaywallModal() {
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlanType>("PRO");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyMessage, setVerifyMessage] = useState<string | null>(null);
 
   if (isLoading || !subInfo || subInfo.status !== "EXPIRED") {
     return null;
@@ -101,6 +103,29 @@ export default function SubscriptionPaywallModal() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur de connexion.");
       setLoading(false);
+    }
+  };
+
+  const handleVerifyPending = async () => {
+    setVerifying(true);
+    setError(null);
+    setVerifyMessage(null);
+    try {
+      const res = await fetch("/api/subscription/verify?pending=1");
+      const data = await readApiJson(res);
+      if (data.success) {
+        window.location.reload();
+        return;
+      }
+      setVerifyMessage(
+        data.message || data.error || "Aucun paiement confirmé pour le moment."
+      );
+    } catch (err) {
+      setVerifyMessage(
+        err instanceof Error ? err.message : "Erreur de connexion."
+      );
+    } finally {
+      setVerifying(false);
     }
   };
 
@@ -225,6 +250,26 @@ export default function SubscriptionPaywallModal() {
             4,2 % sur Wave). Orange Money peut demander un code de validation à saisir sur votre
             téléphone. En cas d&apos;échec, fermez la page SasPay et réessayez avec le bon numéro.
           </p>
+
+          <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+            <p className="text-xs text-slate-600 text-center sm:text-left">
+              Paiement déjà effectué mais abonnement non activé ? Lancez une vérification.
+            </p>
+            <button
+              type="button"
+              onClick={handleVerifyPending}
+              disabled={verifying}
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold transition disabled:opacity-60 whitespace-nowrap"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${verifying ? "animate-spin" : ""}`} />
+              {verifying ? "Vérification..." : "Vérifier mon paiement"}
+            </button>
+          </div>
+          {verifyMessage && (
+            <p className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              {verifyMessage}
+            </p>
+          )}
 
           {/* Footer */}
           <div className="mt-8 pt-6 border-t border-slate-100 flex items-center justify-center gap-2 text-xs text-slate-500">

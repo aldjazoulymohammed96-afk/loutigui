@@ -10,6 +10,7 @@ import {
   Loader2,
   ArrowRight,
   CreditCard,
+  RefreshCw,
 } from "lucide-react";
 import { SubscriptionInfo, SubscriptionPlanType } from "@/types";
 import { readApiJson, useApiQuery } from "@/lib/api-client";
@@ -82,6 +83,8 @@ export default function AbonnementPage() {
   );
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyMessage, setVerifyMessage] = useState<string | null>(null);
 
   const handlePay = async (planId: SubscriptionPlanType) => {
     setCheckoutLoading(planId);
@@ -103,6 +106,29 @@ export default function AbonnementPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur de connexion.");
       setCheckoutLoading(null);
+    }
+  };
+
+  const handleVerifyPending = async () => {
+    setVerifying(true);
+    setError(null);
+    setVerifyMessage(null);
+    try {
+      const res = await fetch("/api/subscription/verify?pending=1");
+      const data = await readApiJson(res);
+      if (data.success) {
+        window.location.reload();
+        return;
+      }
+      setVerifyMessage(
+        data.message || data.error || "Aucun paiement confirmé pour le moment."
+      );
+    } catch (err) {
+      setVerifyMessage(
+        err instanceof Error ? err.message : "Erreur de connexion."
+      );
+    } finally {
+      setVerifying(false);
     }
   };
 
@@ -203,6 +229,33 @@ export default function AbonnementPage() {
               />
             </div>
           </div>
+        </div>
+
+        {/* Missed-callback reconciliation */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">
+              Vous venez de payer et l&apos;abonnement n&apos;apparaît pas encore ?
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Le paiement est confirmé par SasPay puis activé automatiquement. Vous pouvez
+              forcer une vérification si vous avez fermé la page de retour.
+            </p>
+            {verifyMessage && (
+              <p className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                {verifyMessage}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={handleVerifyPending}
+            disabled={verifying}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-sm font-semibold transition disabled:opacity-60 whitespace-nowrap"
+          >
+            <RefreshCw className={`w-4 h-4 ${verifying ? "animate-spin" : ""}`} />
+            {verifying ? "Vérification..." : "Vérifier mon paiement"}
+          </button>
         </div>
 
         {/* Pricing Cards */}
